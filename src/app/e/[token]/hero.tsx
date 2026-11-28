@@ -36,7 +36,8 @@ export default function Hero({ v, token, now, onCopy, copied }: { v: View; token
     const at = from + e.gap_minutes * k * 60_000;
     if (at < to) stops.push({ at, label: `Reminder ${k}`, value: at <= now ? String(sentOf("reminder", at)) : "—", note: at <= now ? "reminded" : `at ${t(new Date(at).toISOString())}` });
   }
-  if (!closed && now > from && now < to) stops.push({ at: now, label: "Now", value: String(replyTimes.filter((x) => x > now - 5 * 60_000).length), note: "replies, last 5 min", now: true });
+  const clear = (at: number) => stops.every((p) => Math.abs(p.at - at) > (to - from) * 0.12) && Math.abs(to - at) > (to - from) * 0.12; // avoid label collisions
+  if (!closed && now > from && now < to && clear(now)) stops.push({ at: now, label: "Now", value: String(replyTimes.filter((x) => x > now - 5 * 60_000).length), note: "replies, last 5 min", now: true });
   stops.push({ at: to, label: closed ? "Closed" : "Close", value: closed ? String(s.seats_filled) : "—", note: closed ? "seated" : `at ${t(new Date(to).toISOString())}` });
   stops.sort((a, b) => a.at - b.at);
   const W = 1000, H = 60, x = (at: number) => (W * (at - from)) / Math.max(to - from, 1);
