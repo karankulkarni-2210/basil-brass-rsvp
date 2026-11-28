@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
+import Link from "next/link";
 import "./globals.css";
 import { Leaves } from "./flourish";
 
@@ -17,7 +18,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Leaves />
         <div className="wrap">
           <header className="top">
-            <a className="brand" href="/">Basil &amp; Brass</a>
+            <Link className="brand" href="/">Basil &amp; Brass</Link>
             <span className="muted small">RSVP desk · Pune</span>
           </header>
           {children}

@@ -1,9 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plate, SeatRail, Sprig } from "../../flourish";
+import Hero from "./hero";
 
 type Guest = { id: string; guest_id: string; name: string; email: string; vip: boolean; status: string; seats: number; reason: string | null; party_size: number | null; diets: { label: string; count: number; evidence?: string }[]; last_activity: string | null };
-type View = {
+export type View = {
   event: { event_id: string; name: string; mode: string; status: string; capacity: number; host_email: string; closes_at: string | null; first_sent_at: string | null; uploaded_at: string; window_minutes: number; gap_minutes: number };
   summary: { seats_filled: number; waiting_parties: number; unresolved_replies: number; no_reply: number; max_scheduler_lag_ms: number | null; failed_sends: number };
   guests: Guest[];
@@ -24,6 +24,7 @@ export default function Desk({ token }: { token: string }) {
   const [err, setErr] = useState("");
   const [sel, setSel] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [now, setNow] = useState(0);
   const opener = useRef<HTMLButtonElement | null>(null);
   const drawer = useRef<HTMLElement>(null);
 
@@ -31,10 +32,10 @@ export default function Desk({ token }: { token: string }) {
     try {
       const r = await fetch(`/api/events/${token}`, { cache: "no-store" });
       if (r.status === 404) { setErr("This event link is not valid."); return; }
-      setV(await r.json()); setErr("");
+      setV(await r.json()); setErr(""); setNow(Date.now());
     } catch { setErr("Could not refresh. Retrying…"); }
   }, [token]);
-  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { const first = setTimeout(load, 0); const t = setInterval(load, 5000); return () => { clearTimeout(first); clearInterval(t); }; }, [load]);
   useEffect(() => { if (sel) drawer.current?.focus(); }, [sel]);
 
   if (!v) return <p role="status">{err || "Loading event…"}</p>;
@@ -50,29 +51,8 @@ export default function Desk({ token }: { token: string }) {
   return (
     <main>
       {e.mode === "sample" && <p className="notice"><b>Sample event.</b> Mail here is simulated and never delivered. Use the panel at the bottom to type guest replies.</p>}
-      <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-        <div>
-          <p className="muted small" style={{ margin: 0 }}><Plate code={e.event_id} moment={closed ? "closed" : s.seats_filled >= e.capacity ? "full" : "open"} /> · host {e.host_email}</p>
-          <div className="title-row"><h1>{e.name}</h1><Sprig id={token} /></div>
-          <p className="sub" role="status" aria-live="polite">
-            {closed ? <>Closed {ist(e.closes_at)}. Final report sent to the host.</>
-              : e.closes_at ? <>Replies open · closes <b>{ist(e.closes_at)}</b> IST</>
-              : <>Queued · invitations are being sent</>}
-          </p>
-        </div>
-        <button className="btn quiet" onClick={() => { navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
-          {copied ? "Link copied" : "Copy private link"}
-        </button>
-      </div>
       {err && <p className="errors" role="alert">{err}</p>}
-
-      <div className="stats">
-        <div className="stat"><b>{s.seats_filled} / {e.capacity}</b>seats {closed ? "filled" : "provisionally filled"}{s.seats_filled >= e.capacity ? " · at capacity" : ""}<SeatRail filled={s.seats_filled} capacity={e.capacity} /></div>
-        <div className="stat"><b>{s.waiting_parties}</b>waiting parties</div>
-        <div className="stat"><b>{s.unresolved_replies}</b>unresolved replies</div>
-        <div className="stat"><b>{s.no_reply}</b>no reply yet</div>
-        {s.failed_sends > 0 && <div className="stat" style={{ borderColor: "var(--danger)" }}><b>{s.failed_sends}</b>emails failed</div>}
-      </div>
+      <Hero v={v} token={token} now={now} copied={copied} onCopy={() => { navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); }} />
 
       <div className="grid2">
         <section className="card" aria-labelledby="roster">

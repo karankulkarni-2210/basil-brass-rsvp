@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 
 // Basil & Brass motion layer. Decorative only: aria-hidden, no pointer events, still under reduced motion.
 const LEAF = "M0 -21 C 13 -15 15 6 0 21 C -15 6 -13 -15 0 -21Z";
@@ -26,15 +26,15 @@ export function Leaves() {
 
 /** Basil growing from a brass lota. Grows once per event per browser, then rests grown. */
 export function Sprig({ id }: { id: string }) {
-  const [grow, setGrow] = useState<boolean | null>(null);
+  const ref = useRef<SVGSVGElement>(null);
   useEffect(() => {
     const k = `bb-sprig-${id}`;
     let seen = false;
     try { seen = localStorage.getItem(k) === "1"; localStorage.setItem(k, "1"); } catch {}
-    setGrow(!seen);
+    ref.current?.classList.add(seen ? "grown" : "go");
   }, [id]);
   return (
-    <svg className={`sprig ${grow ? "go" : grow === false ? "grown" : ""}`} width="50" height="78" viewBox="0 0 50 78" aria-hidden="true">
+    <svg ref={ref} className="sprig" width="50" height="78" viewBox="0 0 50 78" aria-hidden="true">
       <path className="stem" d="M25 58 C 24 44 26 30 25 8" stroke="var(--fern)" strokeWidth="2.5" fill="none" strokeLinecap="round" />
       <path className="sl" style={{ animationDelay: ".35s" }} d="M25 42 C 12 42 6 34 8 28 C 16 28 24 34 25 42Z" fill="var(--deep)" />
       <path className="sl" style={{ animationDelay: ".55s" }} d="M25 32 C 38 32 44 24 42 18 C 34 18 26 24 25 32Z" fill="var(--fern)" />
