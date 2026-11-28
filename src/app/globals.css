@@ -64,3 +64,33 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--s5) 0; }
   .roster td { border: 0; padding: 2px 0; } .roster td.hide-sm { display: none; } .roster td.n { text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Basil & Brass flourish */
+:root { --brass: #b8923f; --brass-hi: #e2c27a; --brass-glint: #f3dfa6; }
+body { position: relative; }
+.wrap { position: relative; z-index: 1; }
+.leaves { position: absolute; inset: 0 0 auto 0; height: 560px; overflow: hidden; pointer-events: none; z-index: 0; }
+.leaf { position: absolute; top: -60px; animation: bb-fall linear infinite; }
+.leaf svg { display: block; animation: bb-sway ease-in-out infinite alternate; }
+@keyframes bb-fall { to { transform: translateY(640px); } }
+@keyframes bb-sway { from { rotate: -25deg; translate: -14px 0; } to { rotate: 30deg; translate: 14px 0; } }
+.plate { position: relative; overflow: hidden; display: inline-block; border: 1.5px solid var(--brass); color: var(--brass-hi); border-radius: 6px; padding: 1px 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.glint { position: absolute; top: -10px; left: -30px; width: 14px; height: 50px; background: var(--brass-glint); opacity: 0; rotate: 20deg; animation: bb-glint 1.2s ease-out .9s; }
+@keyframes bb-glint { 20% { opacity: .55; } 100% { opacity: 0; left: 120%; } }
+.title-row { display: flex; align-items: flex-end; gap: var(--s3); margin: var(--s2) 0 var(--s1); }
+.title-row h1 { margin: 0; }
+.sprig { flex: none; }
+.sprig .stem { stroke-dasharray: 120; stroke-dashoffset: 120; }
+.sprig .sl { transform-box: fill-box; transform-origin: bottom center; scale: 0; }
+.sprig.go .stem { animation: bb-draw 1.1s ease-out forwards; }
+.sprig.go .sl { animation: bb-pop .5s cubic-bezier(.3,1.6,.5,1) forwards; }
+.sprig.grown .stem { stroke-dashoffset: 0; } .sprig.grown .sl { scale: 1; }
+@keyframes bb-draw { to { stroke-dashoffset: 0; } }
+@keyframes bb-pop { to { scale: 1; } }
+.rail { height: 8px; background: var(--raised); border-radius: var(--pill); overflow: hidden; margin-top: var(--s2); }
+.rail-fill { height: 100%; background: var(--brass); border-radius: var(--pill); transition: width 1.4s cubic-bezier(.2,.8,.2,1); }
+.stat:first-child b { color: var(--brass-hi); }
+@media (prefers-reduced-motion: reduce) {
+  .leaf, .leaf svg, .glint { animation: none; }
+  .sprig .stem, .sprig.go .stem { animation: none; stroke-dashoffset: 0; } .sprig .sl, .sprig.go .sl { animation: none; scale: 1; }
+}

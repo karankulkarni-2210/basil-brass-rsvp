@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Plate, SeatRail, Sprig } from "../../flourish";
 
 type Guest = { id: string; guest_id: string; name: string; email: string; vip: boolean; status: string; seats: number; reason: string | null; party_size: number | null; diets: { label: string; count: number; evidence?: string }[]; last_activity: string | null };
 type View = {
@@ -51,8 +52,8 @@ export default function Desk({ token }: { token: string }) {
       {e.mode === "sample" && <p className="notice"><b>Sample event.</b> Mail here is simulated and never delivered. Use the panel at the bottom to type guest replies.</p>}
       <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
         <div>
-          <p className="muted small" style={{ margin: 0 }}>[{e.event_id}] · host {e.host_email}</p>
-          <h1>{e.name}</h1>
+          <p className="muted small" style={{ margin: 0 }}><Plate code={e.event_id} moment={closed ? "closed" : s.seats_filled >= e.capacity ? "full" : "open"} /> · host {e.host_email}</p>
+          <div className="title-row"><h1>{e.name}</h1><Sprig id={token} /></div>
           <p className="muted" style={{ margin: 0 }} role="status" aria-live="polite">
             {closed ? <>Closed {ist(e.closes_at)}. Final report sent to the host.</>
               : e.closes_at ? <>Replies open · closes <b>{ist(e.closes_at)}</b> IST</>
@@ -66,7 +67,7 @@ export default function Desk({ token }: { token: string }) {
       {err && <p className="errors" role="alert">{err}</p>}
 
       <div className="stats">
-        <div className="stat"><b>{s.seats_filled} / {e.capacity}</b>seats {closed ? "filled" : "provisionally filled"}{s.seats_filled >= e.capacity ? " · at capacity" : ""}</div>
+        <div className="stat"><b>{s.seats_filled} / {e.capacity}</b>seats {closed ? "filled" : "provisionally filled"}{s.seats_filled >= e.capacity ? " · at capacity" : ""}<SeatRail filled={s.seats_filled} capacity={e.capacity} /></div>
         <div className="stat"><b>{s.waiting_parties}</b>waiting parties</div>
         <div className="stat"><b>{s.unresolved_replies}</b>unresolved replies</div>
         <div className="stat"><b>{s.no_reply}</b>no reply yet</div>
