@@ -53,7 +53,7 @@ export default function Upload() {
           </div>
         )}
       </div>
-      <hr style={{ border: 0, borderTop: "1px solid var(--line)", margin: "24px 0" }} />
+      <hr />
       <p className="small muted">Just looking? A sample event uses the template with <b>simulated mail</b>: nothing is delivered, and you can type guest replies yourself.</p>
       <button className="btn secondary" type="button" disabled={!!busy} onClick={() => { const fd = new FormData(); fd.set("sample", "1"); submit(fd, "sample"); }}>
         {busy === "sample" ? "Creating sample…" : "Try a sample event"}
