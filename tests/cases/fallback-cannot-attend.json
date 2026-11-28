@@ -1,0 +1,8 @@
+{
+  "id": "fallback-cannot-attend",
+  "source": "guard: the fix must keep real declines working",
+  "mode": "fallback",
+  "reply": "Sorry, I can't make it this time.",
+  "context": {},
+  "expected": { "intent": "decline", "party_size": null, "diets": [] }
+}

@@ -40,6 +40,7 @@ export function isAutoReply(headers: Record<string, string> | null, subject: str
 
 const OPT_OUT = /\b(unsubscribe|stop (e-?mailing|emailing|messaging|contacting)|don'?t (e-?mail|contact|message|write to) me|do not (e-?mail|contact|message) me|leave me alone|remove me)\b|^\s*stop\s*\.?\s*$/im;
 const DECLINE = /\b(can'?t|cannot|won'?t|will not|unable to|not able to)\b[^.!?\n]{0,20}\b(make it|attend|come|join|be there)\b|\b(not coming|regret(fully)?|decline)\b/i;
+const EAGER = /\b(can'?t|cannot) wait to (come|attend|join|be there|see)\b/i;
 const ALONE_YES = /^\s*(yes|yep|sure|count me in|i'?ll (be there|come|attend)|i am coming|coming)\b[^.!?\n]*\b(just me|alone|myself only|only me|by myself)\b/i;
 
 /** Unequivocal cases handled without the model. Opt-out always wins, even if the model is down. */
@@ -48,11 +49,12 @@ export function ruleParse(authored: string): Parsed | null {
   if (m) return { intent: "opt_out", party_size: null, diets: [], no_requirements: false, evidence: m[0].trim(), source: "rule" };
   return null;
 }
-function fallbackParse(authored: string): Parsed | null {
-  const d = authored.match(DECLINE);
+export function fallbackParse(authored: string): Parsed | null {
+  const eager = authored.match(EAGER); // "can't wait to come" is enthusiasm, not a refusal (replay case fallback-cant-wait)
+  const d = eager ? null : authored.match(DECLINE);
   if (d && !/\b(but|however|actually.*(can|will) (come|attend))\b/i.test(authored))
     return { intent: "decline", party_size: null, diets: [], no_requirements: false, evidence: d[0], source: "rule" };
-  const a = authored.match(ALONE_YES);
+  const a = authored.match(ALONE_YES) ?? (eager && authored.match(/\b(just me|alone|only me|by myself)\b/i));
   if (a && !/\b(allerg|vegan|vegetarian|gluten|diet|jain|halal|dairy|nut)\w*/i.test(authored))
     return { intent: "accept", party_size: 1, diets: [], no_requirements: false, evidence: a[0], source: "rule" };
   return null;

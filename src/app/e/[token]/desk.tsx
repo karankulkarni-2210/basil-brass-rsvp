@@ -110,6 +110,7 @@ export default function Desk({ token }: { token: string }) {
                   <li key={i}>{m.subject ?? m.kind} · <b>{STATUS_WORD[m.status] ?? m.status}</b> {m.sent_at ? `· ${ist(m.sent_at)}` : ""}{m.last_error && m.status !== "skipped" ? ` · ${m.last_error}` : ""}</li>
                 ))}
               </ul>
+              <Correct token={token} guest={g} closed={closed} onDone={load} />
             </>
           )}
         </aside>
@@ -128,6 +129,60 @@ export default function Desk({ token }: { token: string }) {
 
       {e.mode === "sample" && !closed && <SamplePanel guests={v.guests} onSend={simulate} />}
     </main>
+  );
+}
+
+function Correct({ token, guest, closed, onDone }: { token: string; guest: Guest; closed: boolean; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [pv, setPv] = useState<{ changed: { guest_code: string; before: string; after: string }[]; before: { total: number }; after: { total: number } } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const read = () => {
+    const f = new FormData(formRef.current!);
+    const accept = f.get("intent") === "accept";
+    const diets = String(f.get("diets") ?? "").split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
+      const m = x.match(/^(.*?)(?:\s*[:x×]\s*(\d+))?$/i)!; return { label: m[1].trim(), count: Number(m[2] ?? 1) };
+    });
+    return { guest_id: guest.guest_id, intent: accept ? "accept" : "decline", party_size: accept ? Number(f.get("size") || 0) || null : null, diets: accept ? diets : [], reason: String(f.get("reason") ?? ""), actor: String(f.get("actor") ?? "") };
+  };
+  async function call(preview: boolean) {
+    setBusy(true); setMsg("");
+    const r = await fetch(`/api/events/${token}/corrections`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...read(), preview }) });
+    const b = await r.json(); setBusy(false);
+    if (!b.ok) { setMsg(b.error); return; }
+    setPv(b.preview);
+    if (!preview) { setMsg(b.outcome === "applied" ? "Correction applied. Seating recomputed." : "Feedback recorded. The final report is unchanged."); onDone(); }
+  }
+  if (!open) return <button className="btn quiet" style={{ marginTop: 16 }} onClick={() => setOpen(true)}>Correct this reading</button>;
+  return (
+    <form ref={formRef} className="correct" onSubmit={(ev) => { ev.preventDefault(); call(false); }} onChange={() => setPv(null)}>
+      <h3 className="small muted">Correct this reading</h3>
+      {closed && <p className="small">Replies are closed: this is recorded as feedback and the final report stays as sent.</p>}
+      <fieldset><legend className="small">Attending?</legend>
+        <label className="inline"><input type="radio" name="intent" value="accept" defaultChecked={guest.status !== "DECLINED"} /> Attending</label>
+        <label className="inline"><input type="radio" name="intent" value="decline" defaultChecked={guest.status === "DECLINED"} /> Not attending</label>
+      </fieldset>
+      <label htmlFor="c-size">People in total, including the guest</label>
+      <input id="c-size" name="size" type="number" min={1} max={20} defaultValue={guest.party_size ?? 1} />
+      <label htmlFor="c-diets">Dietary needs (e.g. vegetarian:2, nut allergy:1)</label>
+      <input id="c-diets" name="diets" defaultValue={guest.diets.map((d) => `${d.label}:${d.count}`).join(", ")} />
+      <label htmlFor="c-reason">Why is the reading wrong?</label>
+      <textarea id="c-reason" name="reason" rows={2} required minLength={3} />
+      <label htmlFor="c-actor">Your name</label>
+      <input id="c-actor" name="actor" required />
+      {pv && (
+        <div className="diff" aria-live="polite">
+          <b>Headcount {pv.before.total} → {pv.after.total}</b>
+          {pv.changed.length ? <ul>{pv.changed.map((c) => <li key={c.guest_code}>{c.guest_code}: {c.before} → <b>{c.after}</b></li>)}</ul> : <p className="small muted">No seating change.</p>}
+        </div>
+      )}
+      {msg && <p className="small" role="status">{msg}</p>}
+      <div className="row">
+        <button className="btn quiet" type="button" disabled={busy} onClick={() => formRef.current!.reportValidity() && call(true)}>Preview effect</button>
+        <button className="btn" disabled={busy || !pv}>{closed ? "Record feedback" : "Apply correction"}</button>
+      </div>
+    </form>
   );
 }
 

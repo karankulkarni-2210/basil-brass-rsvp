@@ -146,3 +146,12 @@ h2 { font-weight: 400; letter-spacing: -0.02em; }
   .tl-stops li, .tl-stops li:first-child, .tl-stops li:last-child { position: static; translate: none; justify-items: start; text-align: left; }
   .tl-stops li.now::before { display: none; }
 }
+
+/* Correction form */
+.correct { display: grid; gap: var(--s2); margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.correct input:not([type=radio]) { width: 100%; font: inherit; color: var(--ink); padding: var(--s3); border: 1px solid var(--deep); border-radius: 10px; background: var(--panel); min-height: 44px; }
+.correct fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: var(--s4); flex-wrap: wrap; }
+.correct label { margin: var(--s2) 0 0; font-size: 14px; }
+.correct label.inline { display: inline-flex; gap: var(--s2); align-items: center; min-height: 44px; margin: 0; font-weight: 400; }
+.diff { background: var(--panel); border-radius: 12px; padding: var(--s3) var(--s4); font-size: 14px; }
+.diff ul { margin: var(--s2) 0 0; padding-left: var(--s4); }
