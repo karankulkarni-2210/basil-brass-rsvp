@@ -79,7 +79,7 @@ Next.js (Vercel) · Supabase Postgres (state, Vault, pg_cron + pg_net) · Resend
    -- then supabase/cron.sql
    ```
 3. Resend: verify a sending domain (the `resend.dev` sender only reaches your own address), enable receiving (`<id>.resend.app` or your subdomain) and set `RESEND_INBOUND_DOMAIN`. Add a webhook to `https://<app>/api/webhooks/resend` for `email.received`, `email.delivered`, `email.bounced`, `email.failed`, and copy its signing secret into `RESEND_WEBHOOK_SECRET`.
-4. Gemini: set `GEMINI_API_KEY`; `GEMINI_MODEL` defaults to `gemini-2.5-flash`.
+4. Gemini: set `GEMINI_API_KEY`; `GEMINI_MODEL` defaults to `gemini-3.8-flash`.
 
 ## Checks
 
