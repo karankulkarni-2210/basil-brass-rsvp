@@ -2,7 +2,7 @@
 
 Upload one event's guest list (.xlsx). The system emails every guest, sends reminders, reads their replies, seats them by the rules and, when the window closes, emails the host one **Final headcount** and a separate **ESCALATION** for each silent VIP. It talks to guests and the host only, never to the caterer.
 
-**Live app:** `APP_BASE_URL` (see the deployment section) · **Template:** `/BasilBrass_Input_Template.xlsx`
+**Live app:** https://basil-brass-rsvp-eight.vercel.app · **Template:** `/BasilBrass_Input_Template.xlsx`
 
 ## Live path (for people and automated testers)
 
@@ -84,16 +84,16 @@ Next.js (Vercel) · Supabase Postgres (state, Vault, pg_cron + pg_net) · Resend
 ## Checks
 
 - `npm run check`: lint, typecheck, unit and workflow tests (fake clock, captured mail, fixture parser, includes the EV-QA closing oracle), production build.
-- `npm run smoke` (live, bounded): see `scripts/smoke.mjs`. Uses only owned inboxes.
+- Live smoke test: added once provider keys are set; uses only owned inboxes.
 
 ## Rubric → evidence
 
 | Criterion | Pts | Evidence | Status |
 |---|---|---|---|
-| Link opens | 10 | Production URL, anonymous browser | pending deploy check |
+| Link opens | 10 | Anonymous `curl` → 200 on production URL | pass (28 Nov) |
 | Unseen cases run end to end | 20 | Public upload + live smoke on a fresh workbook | pending keys |
 | Correct output | 15 | EV-QA oracle test (`tests/workflow.test.ts`) | pass (local) |
 | Exceptions | 15 | Validation tests, clarification/opt-out/late/outage tests | pass (local) |
 | Own-voice demo | 20 | Karan's recording | Karan |
-| Public GitHub repo | 10 | repo URL | pending |
+| Public GitHub repo | 10 | https://github.com/karankulkarni-2210/basil-brass-rsvp | pass |
 | Matching Vercel deployment | 10 | deployed commit = repo HEAD | pending |
