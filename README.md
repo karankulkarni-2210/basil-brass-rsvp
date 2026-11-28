@@ -69,6 +69,23 @@ Next.js (Vercel) · Supabase Postgres (state, Vault, pg_cron + pg_net) · Resend
 - **Inbound**: `POST /api/webhooks/resend` verifies the Svix signature on the raw body, stores the receipt (unique on `email_id`, so redelivery is a no-op), routes by the opaque per-guest Reply-To alias **and** the expected sender, fetches the body via the Receiving API, strips quoted text and signatures, and ignores auto-replies.
 - **AI boundary (The Cut)**: Gemini returns only `{intent, party_size, diets, no_requirements, evidence}` as JSON. It is schema-validated, and each fact's evidence must be a substring of the guest's own text. It cannot pick recipients, send mail, set VIP status, seat anyone or bypass suppression. Opt-outs are caught by a rule before any model call.
 
+## Host feedback loop
+
+On the event page, select a guest and choose **Correct this reading**. Enter attending or not, the party size, diets, a reason and your name.
+
+- **Preview effect** runs the same allocator used at close and shows the before → after headcount and every row that changes. It writes nothing.
+- **Apply correction** (open event) goes through the same `applyReply` path as a guest email: the same seating rules, waitlist and seat notices, and decline suppression. It is recorded in `corrections` and the decision trail with actor, reason, time and parser version.
+- **Record feedback** (closed event) stores the correction and leaves the frozen final report exactly as sent.
+- `GET /api/events/<token>/corrections` returns each correction with a **de-identified replay case** (names, emails and phone numbers stripped). After review, a case where the parser *misread the text* is saved to `tests/cases/*.json`, and `tests/replay.test.ts` replays it. Corrections that bring in new information (a phone call) are not parser cases.
+- Nothing retrains automatically. A fix is a reviewed code or prompt change that makes the replay pass.
+
+**Demonstrated failing → corrected → passing:** with Gemini unavailable, the fallback reader read *"I can't wait to come! It'll be just me."* as **DECLINED** (`tests/cases/fallback-cant-wait.json`, failed before the fix: expected `accept`, received `decline`). The host correction seats the guest. After the fix (`EAGER` in `src/lib/reply.ts`) the replay passes, and the guard case `fallback-cannot-attend` still declines.
+
+## Known limits
+
+- **No verified sending domain** (cost decision). With Resend's `onboarding@resend.dev`, mail is delivered only to the Resend team owner's address. Sends to any other address are recorded as **failed** with Resend's reason, never as sent. Graders' own inboxes will not receive invitations until a domain is verified and `RESEND_FROM_EMAIL` changed. Parsing, validation, seating, close and the report work for any workbook; the sample event shows the full flow with simulated mail.
+- A Gemini call can take over 20 s on long replies. It is retried, then the deterministic fallback runs, then the cron worker retries (up to 5 attempts) before the reply is flagged `needs_review` and counted 0.
+
 ## Setup
 
 1. `npm i`, then `cp .env.example .env.local`; `npm run preflight` lists missing names.
@@ -91,9 +108,9 @@ Next.js (Vercel) · Supabase Postgres (state, Vault, pg_cron + pg_net) · Resend
 | Criterion | Pts | Evidence | Status |
 |---|---|---|---|
 | Link opens | 10 | Anonymous `curl` → 200 on production URL | pass (28 Nov) |
-| Unseen cases run end to end | 20 | Public upload + live smoke on a fresh workbook | pending keys |
+| Unseen cases run end to end | 20 | Live 28 Nov: fresh workbook → invite delivered → real Gmail reply parsed in ~10 s → seated | pass for owner inbox; blocked for other inboxes (no verified domain) |
 | Correct output | 15 | EV-QA oracle test (`tests/workflow.test.ts`) | pass (local) |
-| Exceptions | 15 | Validation tests, clarification/opt-out/late/outage tests | pass (local) |
+| Exceptions | 15 | Validation tests, clarification/opt-out/late/outage tests; live: invalid upload sent 0 guest mail + host notice; late reply kept out of report | pass (local + live 28 Nov) |
 | Own-voice demo | 20 | Karan's recording | Karan |
 | Public GitHub repo | 10 | https://github.com/karankulkarni-2210/basil-brass-rsvp | pass |
 | Matching Vercel deployment | 10 | deployed commit = repo HEAD | pending |
