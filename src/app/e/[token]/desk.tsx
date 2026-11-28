@@ -54,7 +54,7 @@ export default function Desk({ token }: { token: string }) {
         <div>
           <p className="muted small" style={{ margin: 0 }}><Plate code={e.event_id} moment={closed ? "closed" : s.seats_filled >= e.capacity ? "full" : "open"} /> · host {e.host_email}</p>
           <div className="title-row"><h1>{e.name}</h1><Sprig id={token} /></div>
-          <p className="muted" style={{ margin: 0 }} role="status" aria-live="polite">
+          <p className="sub" role="status" aria-live="polite">
             {closed ? <>Closed {ist(e.closes_at)}. Final report sent to the host.</>
               : e.closes_at ? <>Replies open · closes <b>{ist(e.closes_at)}</b> IST</>
               : <>Queued · invitations are being sent</>}

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Manrope } from "next/font/google";
+import { Geist } from "next/font/google";
 import "./globals.css";
 import { Leaves } from "./flourish";
 
-const sans = Manrope({ subsets: ["latin"], weight: ["300", "400", "500", "600"], variable: "--font-sans" });
+const sans = Geist({ subsets: ["latin"], weight: ["200", "300", "400", "500", "600"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
   title: "Basil & Brass · RSVP desk",
