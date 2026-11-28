@@ -45,7 +45,7 @@ export default function Hero({ v, token, now, onCopy, copied }: { v: View; token
 
   return (
     <section className="hero" aria-label="Event overview">
-      <aside className="rail">
+      <aside className="side">
         <div className="rail-card">
           <p className="rail-l">Reply rate</p>
           <div className="rail-inner">

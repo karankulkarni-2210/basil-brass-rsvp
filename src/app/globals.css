@@ -111,8 +111,8 @@ h2 { font-weight: 400; letter-spacing: -0.02em; }
 /* Event hero (rail + figure + timeline) */
 .hero { display: grid; gap: var(--s5); margin-bottom: var(--s6); }
 @media (min-width: 900px) { .hero { grid-template-columns: 200px 1fr; } }
-.rail { display: grid; gap: var(--s3); grid-template-columns: 1fr 1fr; }
-@media (min-width: 900px) { .rail { grid-template-columns: 1fr; align-content: start; } }
+.side { display: grid; gap: var(--s3); grid-template-columns: 1fr 1fr; }
+@media (min-width: 900px) { .side { grid-template-columns: 1fr; align-content: start; } }
 .rail-card { background: var(--panel); border-radius: 18px; padding: var(--s4); }
 .rail-inner { background: var(--ground); border-radius: 12px; padding: var(--s3); }
 .rail-l { font-size: 13px; color: var(--muted); margin: 0 0 var(--s2); }
