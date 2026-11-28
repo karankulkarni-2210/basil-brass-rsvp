@@ -1,36 +1,99 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Basil & Brass · RSVP desk
 
-## Getting Started
+Upload one event's guest list (.xlsx). The system emails every guest, sends reminders, reads their replies, seats them by the rules and, when the window closes, emails the host one **Final headcount** and a separate **ESCALATION** for each silent VIP. It talks to guests and the host only, never to the caterer.
 
-First, run the development server:
+**Live app:** `APP_BASE_URL` (see the deployment section) · **Template:** `/BasilBrass_Input_Template.xlsx`
+
+## Live path (for people and automated testers)
+
+1. Open the home page, choose the `.xlsx` in **Guest list**, press **Upload guest list**.
+2. A valid file starts the workflow at once and opens the event's private page `/e/<token>`. An invalid file sends nothing and lists sheet, row, column, problem and fix.
+3. Guests reply to the invitation email in their own words. No portal and no login.
+
+### HTTP contract (our choice; the brief specifies no route)
+
+`POST /api/events`, `multipart/form-data`, field **`file`** = the workbook. Optional header `Idempotency-Key` (or field `submission_id`): the same key never invites twice.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+curl -s -F "file=@BasilBrass_Input_Template.xlsx" https://<app>/api/events
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Status | Body |
+|---|---|
+| 201 | `{ ok: true, mode, event_id, guests, access_token, status_url, api_status_url, report_url }` |
+| 422 | `{ ok: false, errors: [{ sheet, row?, column?, problem, fix }], host_notified, guest_emails_sent: 0 }` |
+| 409 | duplicate submission key; nothing re-sent |
+| 400 | no file / wrong encoding / over 5 MB |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `GET /api/events/<token>`: JSON status (event, summary, guests with public labels, email/reply activity, seat decisions, report).
+- `GET /api/events/<token>/report`: the plain-text final report (409 until close). Byte-identical to the host email body.
+- `<token>` is a 192-bit random capability; only its SHA-256 is stored. There is no listing endpoint.
+- A future official protocol can be added as a thin route that calls the same `parseWorkbook` and insert path.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Final report format
 
-## Learn More
+```text
+G001 | ATTENDING | 2
+G002 | DECLINED | 0
 
-To learn more about Next.js, take a look at the following resources:
+Total headcount: 2
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Dietary requirements:
+Vegetarian: 1
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Lines follow roster order. Labels: ATTENDING, DECLINED, WAITLISTED, NO_REPLY. Only seated parties contribute diets. Zero-count diets are omitted. With no diets, the section reads `None recorded`.
 
-## Deploy on Vercel
+## Decisions the brief leaves open (provisional; one place each in code)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| # | Decision | Where |
+|---|---|---|
+| D1 | `rsvp_window_minutes` > 120 is a validation error (owner expects close within 2 h of upload). | `MAX_WINDOW_MINUTES`, `src/lib/workbook.ts` |
+| D2 | Close = first invitation time + window. Reminders at gap and 2×gap, only if strictly before close. A gap ≥ window means no reminders. | `start()`, `src/lib/engine.ts` |
+| D3 | DECLINED/0 covers explicit declines, opt-outs, unresolved ambiguity and unreadable replies (internal reasons: `declined`, `opt_out`, `unclear`, `parse_failed`). NO_REPLY is true silence only. | `labelFor()`, `src/lib/allocate.ts` |
+| D4 | Party size includes the guest. "We" without a number triggers one clarification about size. | `src/lib/reply.ts` prompt + `applyReply()` |
+| D5 | Seating: VIP first, then first definitive acceptance time, then roster position. A party that doesn't fit is waitlisted whole, and the next fitting party is considered. Recomputed on every reply; provisional until close. | `allocate()` |
+| D6 | Waitlist notice on becoming waitlisted (including when displaced by a later VIP). One "seats opened" notice if moved up later. Seated guests get no extra email. | `reallocate()` |
+| D7 | Diets count only for people the reply names. Unattributed diets ("we're vegan") count for the stated people; "no requirements" is recorded distinctly from unknown. A later clear reply before close supersedes earlier terms. | prompt + `checkEvidence()` |
+| D8 | A decline or opt-out suppresses every later guest email for that event, including queued ones. A second unclear answer counts 0, but a later clear reply before close still updates. | `applyReply()` |
+| D9 | Replies received at or after close are recorded as `late` and never change the frozen report. | `processInbound()` |
+| D10 | An unreadable reply after 5 attempts counts 0 and is flagged `needs_review`. A close waits up to that point for on-time replies still retrying. | `failInbound()`, `close()` |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Architecture
+
+Next.js (Vercel) · Supabase Postgres (state, Vault, pg_cron + pg_net) · Resend (send, inbound, webhooks) · Gemini (reply interpretation only).
+
+- **Durable outbox** `jobs` with a unique `business_key` per message (e.g. `invite:<guest>`, `reminder:<guest>:2`, `final:<event>`). The same key is the Resend idempotency key. Statuses: accepted → delivered/bounced/failed, observed from webhooks. A missing key is a visible failure, never a "sent".
+- **Per-event lease** serialises all state changes: replies are processed first (ordered by receipt time), then due jobs. Eligibility is re-checked at dispatch.
+- **Worker**: `POST /api/worker` (bearer secret checked against Vault), called by pg_cron every 10 s. Uploads and webhooks also kick the event immediately. Each job records `lag_ms`.
+- **Inbound**: `POST /api/webhooks/resend` verifies the Svix signature on the raw body, stores the receipt (unique on `email_id`, so redelivery is a no-op), routes by the opaque per-guest Reply-To alias **and** the expected sender, fetches the body via the Receiving API, strips quoted text and signatures, and ignores auto-replies.
+- **AI boundary (The Cut)**: Gemini returns only `{intent, party_size, diets, no_requirements, evidence}` as JSON. It is schema-validated, and each fact's evidence must be a substring of the guest's own text. It cannot pick recipients, send mail, set VIP status, seat anyone or bypass suppression. Opt-outs are caught by a rule before any model call.
+
+## Setup
+
+1. `npm i`, then `cp .env.example .env.local`; `npm run preflight` lists missing names.
+2. Apply `supabase/migrations/*.sql`, then the cron step:
+   ```sql
+   select vault.create_secret(encode(extensions.gen_random_bytes(32),'hex'), 'worker_secret');
+   select vault.create_secret('https://<app>/api/worker', 'worker_url');
+   -- then supabase/cron.sql
+   ```
+3. Resend: verify a sending domain (the `resend.dev` sender only reaches your own address), enable receiving (`<id>.resend.app` or your subdomain) and set `RESEND_INBOUND_DOMAIN`. Add a webhook to `https://<app>/api/webhooks/resend` for `email.received`, `email.delivered`, `email.bounced`, `email.failed`, and copy its signing secret into `RESEND_WEBHOOK_SECRET`.
+4. Gemini: set `GEMINI_API_KEY`; `GEMINI_MODEL` defaults to `gemini-2.5-flash`.
+
+## Checks
+
+- `npm run check`: lint, typecheck, unit and workflow tests (fake clock, captured mail, fixture parser, includes the EV-QA closing oracle), production build.
+- `npm run smoke` (live, bounded): see `scripts/smoke.mjs`. Uses only owned inboxes.
+
+## Rubric → evidence
+
+| Criterion | Pts | Evidence | Status |
+|---|---|---|---|
+| Link opens | 10 | Production URL, anonymous browser | pending deploy check |
+| Unseen cases run end to end | 20 | Public upload + live smoke on a fresh workbook | pending keys |
+| Correct output | 15 | EV-QA oracle test (`tests/workflow.test.ts`) | pass (local) |
+| Exceptions | 15 | Validation tests, clarification/opt-out/late/outage tests | pass (local) |
+| Own-voice demo | 20 | Karan's recording | Karan |
+| Public GitHub repo | 10 | repo URL | pending |
+| Matching Vercel deployment | 10 | deployed commit = repo HEAD | pending |
