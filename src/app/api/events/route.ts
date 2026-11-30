@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   let form: FormData = new FormData();
   let bytes: Uint8Array | null = null;
   let tooBig = false;
-  if (type.includes("multipart/form-data") || type.includes("application/x-www-form-urlencoded")) {
+  if (type.includes("multipart/form-data")) {
     try { form = await req.formData(); } catch {
       return NextResponse.json({ ok: false, errors: [{ sheet: "(request)", problem: "The upload could not be read.", fix: "Send the workbook as multipart/form-data (field \"file\") or as the raw .xlsx body." }] }, { status: 400 });
     }
