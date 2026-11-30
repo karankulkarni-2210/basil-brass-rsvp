@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import nodemailer from "nodemailer";
 import { Resend } from "resend";
 import { MailError, runEvent, send, type Deps, type Job, type Store } from "./engine";
 import { parseReply } from "./reply";
@@ -59,6 +60,35 @@ const resend = () => {
   return (_resend ??= new Resend(process.env.RESEND_API_KEY));
 };
 
+// shortcut: pacing is per serverless instance (~2 sends/s); a shared rate limiter is needed only for multi-instance bursts.
+let lastSend = 0;
+async function pace() {
+  const wait = lastSend + 550 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastSend = Date.now();
+}
+
+let _gmail: ReturnType<typeof nodemailer.createTransport> | null = null;
+const gmail = () => (_gmail ??= nodemailer.createTransport({
+  host: "smtp.gmail.com", port: 465, secure: true,
+  auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
+}));
+export const outbound = () => (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD ? "gmail" : "resend");
+
+/** Gmail SMTP: delivers to any inbox without a verified domain. No idempotency key, so the Message-ID is stable per job. */
+async function sendGmail(m: Parameters<Deps["mail"]>[0]): Promise<{ id: string }> {
+  try {
+    const r = await gmail().sendMail({
+      from: { name: "Basil & Brass Events", address: process.env.GMAIL_USER! }, to: m.to, replyTo: m.replyTo,
+      subject: m.subject, text: m.text, messageId: `<${sha256(m.idempotencyKey).slice(0, 32)}@basil-brass-rsvp>`,
+    });
+    return { id: r.messageId };
+  } catch (e) {
+    const code = (e as { responseCode?: number }).responseCode ?? 0;
+    throw new MailError(`Gmail: ${(e as Error).message}`.slice(0, 300), code === 0 || (code >= 400 && code < 500));
+  }
+}
+
 export function liveDeps(): Deps {
   return {
     store: supabaseStore(),
@@ -66,6 +96,8 @@ export function liveDeps(): Deps {
     inboundDomain: process.env.RESEND_INBOUND_DOMAIN || "inbound.invalid",
     parse: parseReply,
     async mail(m) {
+      await pace();
+      if (outbound() === "gmail") return sendGmail(m);
       if (!process.env.RESEND_FROM_EMAIL) throw new MailError("RESEND_FROM_EMAIL is not set: email not sent", true);
       const { data, error } = await resend().emails.send(
         { from: process.env.RESEND_FROM_EMAIL, to: m.to, subject: m.subject, text: m.text, replyTo: m.replyTo },

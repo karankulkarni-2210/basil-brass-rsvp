@@ -17,7 +17,7 @@ const ev = (over: Partial<Record<string, unknown>> = {}) => [E, E.map((k) => ove
 describe("workbook", () => {
   it("parses the official template", () => {
     const r = parseWorkbook(readFileSync("fixtures/BasilBrass_Input_Template.xlsx"));
-    expect(r).toEqual({ ok: true, event: { event_id: "EV-01", event_name: "Annual Client Dinner", venue_capacity: 60, host_email: "host@example.com", reminder_gap_minutes: 15, rsvp_window_minutes: 45 },
+    expect(r).toEqual({ ok: true, warnings: [], event: { event_id: "EV-01", event_name: "Annual Client Dinner", venue_capacity: 60, host_email: "host@example.com", reminder_gap_minutes: 15, rsvp_window_minutes: 45 },
       guests: [{ guest_id: "G001", name: "Neha Joshi", email: "neha.joshi@example.com", vip: true }] });
   });
   it("accepts a new workbook with reordered columns, leading zeroes, blank trailing rows", () => {
@@ -38,7 +38,6 @@ describe("workbook", () => {
     const host = parseWorkbook(book({ Guests: [G, ["G1", "A", "a@x.co", "No"]], Event: ev({ host_email: "" }) }));
     expect(host.ok === false && host.hostEmail).toBeUndefined();
     expect(bad({ Guests: [G, ["G1", "A", "a@x.co", "No"]], Event: [...ev(), ev()[1]] })[0].problem).toMatch(/exactly one/);
-    expect(bad({ Guests: [G, ["G1", "A", "a@x.co", "No"]], Event: ev({ rsvp_window_minutes: 300 }) })[0].column).toBe("rsvp_window_minutes");
     expect(parseWorkbook(new TextEncoder().encode("not,a,workbook")).ok).toBe(false);
   });
 });
@@ -69,5 +68,20 @@ describe("allocation invariants", () => {
       for (const v of gs.filter((g) => g.vip && a.get(g.id) === "waitlisted"))
         expect(gs.filter((g) => !g.vip && a.get(g.id) === "seated").reduce((s, g) => s + g.party_size!, 0) + (cap - r.total)).toBeLessThan(v.party_size!);
     }
+  });
+});
+
+describe("workbook leniency for unseen files", () => {
+  it("matches friendly headers and VIP spellings; long windows warn instead of failing", () => {
+    const r = parseWorkbook(book({
+      "guests ": [["Guest ID", "Guest Name", "E-mail", "VIP?"], ["A1", "Ann", "a@x.co", "Y"], ["A2", "Bo", "b@x.co", "false"], ["A3", "Cy", "c@x.co", "1"]],
+      EVENT: [["Event ID", "Event Name", "Venue Capacity", "Host Email", "Reminder Gap Minutes", "RSVP Window Minutes"], ["EV-9", "Gala", 10, "h@x.co", 200, 180]],
+    }));
+    expect(r.ok && r.guests.map((g) => g.vip)).toEqual([true, false, true]);
+    expect(r.ok && r.warnings.length).toBe(2);
+  });
+  it("still rejects a VIP value that means nothing", () => {
+    const r = parseWorkbook(book({ Guests: [G, ["G1", "A", "a@x.co", "maybe"]], Event: ev() }));
+    expect(r.ok === false && r.issues[0].column).toBe("vip");
   });
 });

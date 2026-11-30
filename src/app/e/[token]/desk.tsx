@@ -4,6 +4,7 @@ import Hero from "./hero";
 
 type Guest = { id: string; guest_id: string; name: string; email: string; vip: boolean; status: string; seats: number; reason: string | null; party_size: number | null; diets: { label: string; count: number; evidence?: string }[]; last_activity: string | null };
 export type View = {
+  warnings: string[];
   event: { event_id: string; name: string; mode: string; status: string; capacity: number; host_email: string; closes_at: string | null; first_sent_at: string | null; uploaded_at: string; window_minutes: number; gap_minutes: number };
   summary: { seats_filled: number; waiting_parties: number; unresolved_replies: number; no_reply: number; max_scheduler_lag_ms: number | null; failed_sends: number };
   guests: Guest[];
@@ -52,6 +53,7 @@ export default function Desk({ token }: { token: string }) {
     <main>
       {e.mode === "sample" && <p className="notice"><b>Sample event.</b> Mail here is simulated and never delivered. Use the panel at the bottom to type guest replies.</p>}
       {err && <p className="errors" role="alert">{err}</p>}
+      {v.warnings.map((w) => <p key={w} className="notice">{w}</p>)}
       <Hero v={v} token={token} now={now} copied={copied} onCopy={() => { navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); }} />
 
       <div className="grid2">

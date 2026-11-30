@@ -42,11 +42,11 @@ describe("EV-QA closing oracle", () => {
   it("sends exactly the right mail", async () => {
     const { f } = await evqa();
     const to = (addr: string) => f.sent.filter((s) => s.to === addr);
-    expect(to("d@guest.test").map((s) => s.subject)).toEqual([
+    expect(to("d@guest.qa").map((s) => s.subject)).toEqual([
       "[EV-QA] You're invited: QA Dinner", "[EV-QA] Reminder: will you join us at QA Dinner?", "[EV-QA] Reminder: will you join us at QA Dinner?"]);
-    expect(to("e@guest.test")).toHaveLength(1); // invite only, nothing after decline
-    expect(to("a@guest.test").map((s) => s.subject)).toContain("[EV-QA] You're on the waitlist");
-    expect(to("host@test").map((s) => s.subject).sort()).toEqual(["[EV-QA] ESCALATION [D]", "[EV-QA] Final headcount"]);
+    expect(to("e@guest.qa")).toHaveLength(1); // invite only, nothing after decline
+    expect(to("a@guest.qa").map((s) => s.subject)).toContain("[EV-QA] You're on the waitlist");
+    expect(to("host@qa.co").map((s) => s.subject).sort()).toEqual(["[EV-QA] ESCALATION [D]", "[EV-QA] Final headcount"]);
     expect(f.sent.every((s) => s.subject.startsWith("[EV-QA] "))).toBe(true);
   });
 
@@ -72,7 +72,7 @@ describe("clarification and silence", () => {
   };
   it("maybe then still unsure: one clarifier, zero seats, no reminders after", async () => {
     const { f, line } = await run([[1, "Maybe, let me check."], [3, "Still unsure, sorry."]]);
-    const subj = f.sent.filter((s) => s.to === "x@guest.test").map((s) => s.subject);
+    const subj = f.sent.filter((s) => s.to === "x@guest.qa").map((s) => s.subject);
     expect(subj.filter((s) => s.includes("quick question"))).toHaveLength(1);
     expect(subj.filter((s) => s.includes("Reminder"))).toHaveLength(0);
     expect(line).toEqual({ guest_code: "X", label: "DECLINED", seats: 0 });
@@ -135,6 +135,19 @@ describe("failures and isolation", () => {
     f.set(0); await runEvent(f.deps, "e5");
     m.receive("e5", "S", "STOP", f.at(5)); // arrives at the reminder instant; replies are processed first
     for (let t = 5; t <= 21; t++) { f.set(t); await runEvent(f.deps, "e5"); }
-    expect(f.sent.filter((s) => s.to === "s@guest.test")).toHaveLength(1);
+    expect(f.sent.filter((s) => s.to === "s@guest.qa")).toHaveLength(1);
+  });
+});
+
+describe("reserved example addresses", () => {
+  it("are marked not sent, never failed, and the workflow still closes", async () => {
+    const m = memoryStore(); const f = fakeDeps(m.store, FIX, T0);
+    const gs = mkGuests("r", [["G001", false]]); gs[0].email = "neha.joshi@example.com";
+    m.addEvent({ ...mkEvent("r", "EV-01", 60, 15, 45, T0), host_email: "host@example.com" }, gs);
+    for (const t of [0, 45]) { f.set(t); await runEvent(f.deps, "r"); }
+    expect(f.sent).toHaveLength(0);
+    expect(m.jobs.filter((j) => ["invite", "final"].includes(j.kind)).map((j) => [j.status, j.last_error])).toEqual([
+      ["skipped", "Not sent: reserved example address"], ["skipped", "Not sent: reserved example address"]]);
+    expect(m.events.get("r")!.report!.text.startsWith("G001 | NO_REPLY | 0")).toBe(true);
   });
 });

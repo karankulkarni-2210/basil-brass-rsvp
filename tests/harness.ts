@@ -76,11 +76,11 @@ export function fakeDeps(store: Store, fixtures: Record<string, Omit<Parsed, "so
 }
 
 export function mkEvent(id: string, code: string, capacity: number, gap: number, window: number, uploaded: string, mode: "live" | "sample" = "live"): Ev {
-  return { id, mode, event_code: code, event_name: "QA Dinner", capacity, host_email: "host@test", gap_minutes: gap, window_minutes: window, uploaded_at: uploaded, first_sent_at: null, closes_at: null, closed_at: null, status: "open", report: null };
+  return { id, mode, event_code: code, event_name: "QA Dinner", capacity, host_email: "host@qa.co", gap_minutes: gap, window_minutes: window, uploaded_at: uploaded, first_sent_at: null, closes_at: null, closed_at: null, status: "open", report: null };
 }
 export function mkGuests(prefix: string, rows: [string, boolean][]): Omit<G, "event_id">[] {
   return rows.map(([code, vip], i) => ({
-    id: `${prefix}-${code}`, position: i + 1, guest_code: code, vip, name: `Guest ${code}`, email: `${code.toLowerCase()}@guest.test`,
+    id: `${prefix}-${code}`, position: i + 1, guest_code: code, vip, name: `Guest ${code}`, email: `${code.toLowerCase()}@guest.qa`,
     reply_alias: `r-${prefix}-${code}`, state: "pending", reason: null, party_size: null, diets: [], no_requirements: null,
     suppressed: false, first_accept_at: null, last_reply_at: null, clarify_sent: false, allocation: null, notified: null,
   }));

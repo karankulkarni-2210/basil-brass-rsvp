@@ -11,11 +11,15 @@ export type EventRow = {
 };
 export type Issue = { sheet: string; row?: number; column?: string; problem: string; fix: string };
 export type ParseResult =
-  | { ok: true; event: EventRow; guests: GuestRow[] }
+  | { ok: true; event: EventRow; guests: GuestRow[]; warnings: string[] }
   | { ok: false; issues: Issue[]; hostEmail?: string; eventCode?: string };
 
-// Policy (README "Decisions"): the owner expects closure within two hours of upload.
+// Policy (README "Decisions"): the owner expects closure within two hours; longer windows run, with a warning.
 export const MAX_WINDOW_MINUTES = 120;
+// "Guest ID", "guest-id", "GUEST_ID" and "guest_id" are the same column.
+const ALIAS: Record<string, string> = { e_mail: "email", email_address: "email", guest_name: "name", full_name: "name", is_vip: "vip", id: "guest_id" };
+const key = (h: string) => { const k = h.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""); return ALIAS[k] ?? k; };
+const VIP: Record<string, boolean> = { yes: true, y: true, true: true, "1": true, no: false, n: false, false: false, "0": false };
 export const EMAIL_RE = /^[^\s@<>(),;:"[\]]+@[^\s@<>(),;:"[\]]+\.[A-Za-z]{2,}$/;
 
 const GUEST_COLS = ["guest_id", "name", "email", "vip"] as const;
@@ -26,13 +30,13 @@ const EVENT_COLS = [
 type Table = { rows: { excelRow: number; cells: Record<string, string> }[]; missing: string[] };
 
 function readSheet(wb: XLSX.WorkBook, name: string, cols: readonly string[]): Table | null {
-  const actual = wb.SheetNames.find((n) => n.trim().toLowerCase() === name.toLowerCase());
+  const actual = wb.SheetNames.find((n) => key(n) === key(name));
   if (!actual) return null;
   const ws = wb.Sheets[actual];
   const start = ws["!ref"] ? XLSX.utils.decode_range(ws["!ref"]).s.r : 0;
   // raw:false keeps the displayed text, so IDs like 007 keep their leading zeroes.
   const grid = XLSX.utils.sheet_to_json<string[]>(ws, { header: 1, raw: false, defval: "", blankrows: true });
-  const header = (grid[0] ?? []).map((h) => String(h).trim().toLowerCase());
+  const header = (grid[0] ?? []).map((h) => key(String(h)));
   const idx = Object.fromEntries(cols.map((c) => [c, header.indexOf(c)]));
   const rows = grid.slice(1).flatMap((r, i) => {
     const cells = Object.fromEntries(cols.map((c) => [c, idx[c] >= 0 ? String(r[idx[c]] ?? "").trim() : ""]));
@@ -53,6 +57,7 @@ export function parseWorkbook(buf: ArrayBuffer | Uint8Array): ParseResult {
     return { ok: false, issues: [{ sheet: "(file)", problem: "The file is not a readable .xlsx workbook.", fix: "Save the guest list as an Excel .xlsx file using the template and upload it again." }] };
   }
   const issues: Issue[] = [];
+  const warnings: string[] = [];
   const g = readSheet(wb, "Guests", GUEST_COLS);
   const e = readSheet(wb, "Event", EVENT_COLS);
   if (!g) issues.push({ sheet: "Guests", problem: "The Guests sheet is missing.", fix: "Add a sheet named Guests with columns guest_id, name, email, vip." });
@@ -80,7 +85,8 @@ export function parseWorkbook(buf: ArrayBuffer | Uint8Array): ParseResult {
       need("reminder_gap_minutes", gap !== null, `reminder_gap_minutes "${c.reminder_gap_minutes}" is not a whole number above 0.`, "Enter minutes between reminders, e.g. 15.");
       need("rsvp_window_minutes", win !== null, `rsvp_window_minutes "${c.rsvp_window_minutes}" is not a whole number above 0.`, "Enter minutes from the first email to close, e.g. 45.");
       if (win !== null && win > MAX_WINDOW_MINUTES)
-        need("rsvp_window_minutes", false, `rsvp_window_minutes is ${win}; the owner expects replies to close within ${MAX_WINDOW_MINUTES} minutes of upload.`, `Use ${MAX_WINDOW_MINUTES} or less.`);
+        warnings.push(`rsvp_window_minutes is ${win}: replies close later than the ${MAX_WINDOW_MINUTES} minutes the owner expects. The event runs as uploaded.`);
+      if (win !== null && gap !== null && gap >= win) warnings.push(`reminder_gap_minutes (${gap}) is not shorter than the window (${win}), so no reminders will be sent.`);
       if (c.event_id) eventCode = c.event_id;
       if (c.host_email && EMAIL_RE.test(c.host_email)) hostEmail = c.host_email;
       if (e.rows.length === 1 && cap && gap && win && c.event_id && c.event_name && hostEmail)
@@ -101,12 +107,12 @@ export function parseWorkbook(buf: ArrayBuffer | Uint8Array): ParseResult {
       if (!c.name) bad("name", "name is empty.", "Enter the guest's name.");
       if (!c.email) bad("email", "email is empty.", "Enter the guest's email address.");
       else if (!EMAIL_RE.test(c.email)) bad("email", `"${c.email}" is not a valid email address.`, "Correct the email address.");
-      const vip = c.vip.toLowerCase();
-      if (vip !== "yes" && vip !== "no") bad("vip", `vip is "${c.vip}"; it must be Yes or No.`, "Enter Yes or No.");
-      guests.push({ guest_id: c.guest_id, name: c.name, email: c.email, vip: vip === "yes" });
+      const vip = VIP[c.vip.trim().toLowerCase()];
+      if (vip === undefined) bad("vip", `vip is "${c.vip}"; it must be Yes or No.`, "Enter Yes or No.");
+      guests.push({ guest_id: c.guest_id, name: c.name, email: c.email, vip: vip === true });
     }
   }
 
   if (issues.length || !event) return { ok: false, issues, hostEmail, eventCode };
-  return { ok: true, event, guests };
+  return { ok: true, event, guests, warnings };
 }

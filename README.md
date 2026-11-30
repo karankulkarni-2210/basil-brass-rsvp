@@ -12,7 +12,7 @@ Upload one event's guest list (.xlsx). The system emails every guest, sends remi
 
 ### HTTP contract (our choice; the brief specifies no route)
 
-`POST /api/events`, `multipart/form-data`, field **`file`** = the workbook. Optional header `Idempotency-Key` (or field `submission_id`): the same key never invites twice.
+`POST /api/events` with the workbook as `multipart/form-data` (field **`file`**; any file field is accepted) **or** as the raw `.xlsx` request body. Optional header `Idempotency-Key` (or field `submission_id`): the same key never invites twice.
 
 ```bash
 curl -s -F "file=@BasilBrass_Input_Template.xlsx" https://<app>/api/events
@@ -29,6 +29,8 @@ curl -s -F "file=@BasilBrass_Input_Template.xlsx" https://<app>/api/events
 - `GET /api/events/<token>/report`: the plain-text final report (409 until close). Byte-identical to the host email body.
 - `<token>` is a 192-bit random capability; only its SHA-256 is stored. There is no listing endpoint.
 - A future official protocol can be added as a thin route that calls the same `parseWorkbook` and insert path.
+
+Headers are matched by name, ignoring case, spaces and punctuation (`Guest ID` = `guest_id`; `E-mail`, `Guest Name`, `Is VIP` also accepted). VIP accepts Yes/No, Y/N, True/False, 1/0. Sheet names match the same way.
 
 ### Final report format
 
@@ -48,7 +50,7 @@ Lines follow roster order. Labels: ATTENDING, DECLINED, WAITLISTED, NO_REPLY. On
 
 | # | Decision | Where |
 |---|---|---|
-| D1 | `rsvp_window_minutes` > 120 is a validation error (owner expects close within 2 h of upload). | `MAX_WINDOW_MINUTES`, `src/lib/workbook.ts` |
+| D1 | `rsvp_window_minutes` > 120 runs as uploaded, with a warning in the API response and on the event page (the brief states an owner *expectation*, not an invalid file). A gap ≥ window warns that no reminders will be sent. | `MAX_WINDOW_MINUTES`, `src/lib/workbook.ts` |
 | D2 | Close = first invitation time + window. Reminders at gap and 2×gap, only if strictly before close. A gap ≥ window means no reminders. | `start()`, `src/lib/engine.ts` |
 | D3 | DECLINED/0 covers explicit declines, opt-outs, unresolved ambiguity and unreadable replies (internal reasons: `declined`, `opt_out`, `unclear`, `parse_failed`). NO_REPLY is true silence only. | `labelFor()`, `src/lib/allocate.ts` |
 | D4 | Party size includes the guest. "We" without a number triggers one clarification about size. | `src/lib/reply.ts` prompt + `applyReply()` |
@@ -83,7 +85,9 @@ On the event page, select a guest and choose **Correct this reading**. Enter att
 
 ## Known limits
 
-- **No verified sending domain** (cost decision). With Resend's `onboarding@resend.dev`, mail is delivered only to the Resend team owner's address. Sends to any other address are recorded as **failed** with Resend's reason, never as sent. Graders' own inboxes will not receive invitations until a domain is verified and `RESEND_FROM_EMAIL` changed. Parsing, validation, seating, close and the report work for any workbook; the sample event shows the full flow with simulated mail.
+- **Outbound mail** goes through Gmail SMTP when `GMAIL_USER` and `GMAIL_APP_PASSWORD` are set (free, any recipient, about 500/day, paced at about 2/s); otherwise through Resend. Gmail gives no delivery receipts, so those sends stay "accepted by provider", never "delivered". Replies always arrive through Resend Receiving.
+- Addresses on reserved test domains (`example.com`, `*.test`, `*.invalid`) are recorded as **not sent** with that reason; the workflow, close and report still run.
+- **Without Gmail credentials, no verified sending domain** (cost decision). With Resend's `onboarding@resend.dev`, mail is delivered only to the Resend team owner's address. Sends to any other address are recorded as **failed** with Resend's reason, never as sent. Graders' own inboxes will not receive invitations until a domain is verified and `RESEND_FROM_EMAIL` changed. Parsing, validation, seating, close and the report work for any workbook; the sample event shows the full flow with simulated mail.
 - A Gemini call can take over 20 s on long replies. It is retried, then the deterministic fallback runs, then the cron worker retries (up to 5 attempts) before the reply is flagged `needs_review` and counted 0.
 
 ## Setup

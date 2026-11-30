@@ -35,7 +35,7 @@ describe("host feedback loop", () => {
     await applyReply(f.deps, ev, await g("e-B"), toParsed(corr({ guest_id: "B", intent: "decline", party_size: null })), f.at(3), "host");
     expect([(await g("e-A")).allocation, (await g("e-B")).suppressed]).toEqual(["seated", true]);
     for (let t = 3; t <= 21; t++) { f.set(t); await runEvent(f.deps, "e"); }
-    expect(f.sent.filter((s) => s.to === "b@guest.test").map((s) => s.subject)).toEqual(["[EV-FB] You're invited: QA Dinner"]);
+    expect(f.sent.filter((s) => s.to === "b@guest.qa").map((s) => s.subject)).toEqual(["[EV-FB] You're invited: QA Dinner"]);
     expect(m.events.get("e")!.report!.text.split("\n").slice(0, 2)).toEqual(["A | ATTENDING | 2", "B | DECLINED | 0"]);
   });
 

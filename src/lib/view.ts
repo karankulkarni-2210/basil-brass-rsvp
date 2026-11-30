@@ -24,7 +24,13 @@ export async function eventView(ev: Ev) {
   const report = ev.report ?? live;
   const lastActivity = (id: string) => [...jobs.filter((x) => x.guest_id === id && x.sent_at).map((x) => x.sent_at!), ...(inb.data ?? []).filter((x) => x.guest_id === id).map((x) => x.received_at)].sort().at(-1) ?? null;
   const lagged = jobs.filter((x) => x.lag_ms !== null).map((x) => x.lag_ms!);
+  const warnings = [
+    ev.window_minutes > 120 ? `Replies close ${ev.window_minutes} minutes after the first email, later than the 120 minutes the owner expects.` : "",
+    ev.gap_minutes >= ev.window_minutes ? "The reminder gap is not shorter than the window, so no reminders will be sent." : "",
+    jobs.some((j) => j.last_error === "Not sent: reserved example address") ? "Some addresses use a reserved example domain (such as example.com) and can never receive mail; those emails were not sent." : "",
+  ].filter(Boolean);
   return {
+    warnings,
     event: {
       event_id: ev.event_code, name: ev.event_name, mode: ev.mode, status: ev.status, capacity: ev.capacity, host_email: ev.host_email,
       gap_minutes: ev.gap_minutes, window_minutes: ev.window_minutes, uploaded_at: ev.uploaded_at,

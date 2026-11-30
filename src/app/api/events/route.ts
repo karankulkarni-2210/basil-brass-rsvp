@@ -11,16 +11,25 @@ const MAX_BYTES = 5 * 1024 * 1024;
 
 /** POST /api/events  multipart: file=<.xlsx>, optional sample=1, optional header Idempotency-Key. */
 export async function POST(req: Request) {
-  let form: FormData;
-  try { form = await req.formData(); } catch {
-    return NextResponse.json({ ok: false, errors: [{ sheet: "(request)", problem: "Expected multipart/form-data with a field named file.", fix: "Send the workbook as multipart field \"file\"." }] }, { status: 400 });
+  // Accept the workbook however a client sends it: any multipart file field, or the raw .xlsx bytes as the body.
+  const type = req.headers.get("content-type") ?? "";
+  let form: FormData = new FormData();
+  let bytes: Uint8Array | null = null;
+  let tooBig = false;
+  if (type.includes("multipart/form-data") || type.includes("application/x-www-form-urlencoded")) {
+    try { form = await req.formData(); } catch {
+      return NextResponse.json({ ok: false, errors: [{ sheet: "(request)", problem: "The upload could not be read.", fix: "Send the workbook as multipart/form-data (field \"file\") or as the raw .xlsx body." }] }, { status: 400 });
+    }
+    const files = [form.get("file"), ...form.values()].filter((v): v is File => v instanceof File && v.size > 0);
+    if (files[0]) { tooBig = files[0].size > MAX_BYTES; if (!tooBig) bytes = new Uint8Array(await files[0].arrayBuffer()); }
+  } else {
+    const raw = new Uint8Array(await req.arrayBuffer());
+    tooBig = raw.length > MAX_BYTES;
+    if (raw.length && !tooBig) bytes = raw;
   }
   const sample = form.get("sample") === "1";
-  const file = form.get("file");
-  let bytes: Uint8Array;
   if (sample) bytes = new Uint8Array(await readFile(path.join(process.cwd(), "public", "BasilBrass_Input_Template.xlsx")));
-  else if (file instanceof File && file.size > 0 && file.size <= MAX_BYTES) bytes = new Uint8Array(await file.arrayBuffer());
-  else return NextResponse.json({ ok: false, errors: [{ sheet: "(file)", problem: file instanceof File && file.size > MAX_BYTES ? "File is larger than 5 MB." : "No file was attached.", fix: "Attach the guest list .xlsx in the field named file." }] }, { status: 400 });
+  if (!bytes) return NextResponse.json({ ok: false, errors: [{ sheet: "(file)", problem: tooBig ? "File is larger than 5 MB." : "No file was attached.", fix: "Attach the guest list .xlsx (multipart field \"file\", or the raw file as the request body)." }] }, { status: 400 });
 
   const parsed = parseWorkbook(bytes);
   const submission = (req.headers.get("idempotency-key") || String(form.get("submission_id") ?? "")).slice(0, 100) || null;
@@ -57,6 +66,6 @@ export async function POST(req: Request) {
   const status_url = `${baseUrl()}/e/${token}`;
   return NextResponse.json({
     ok: true, mode: sample ? "sample" : "live", event_id: e.event_id, guests: guests.length, access_token: token,
-    status_url, api_status_url: `${baseUrl()}/api/events/${token}`, report_url: `${baseUrl()}/api/events/${token}/report`,
+    warnings: parsed.warnings, status_url, api_status_url: `${baseUrl()}/api/events/${token}`, report_url: `${baseUrl()}/api/events/${token}/report`,
   }, { status: 201, headers: { Location: status_url } });
 }

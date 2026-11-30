@@ -47,6 +47,7 @@ const iso = (d: Date) => d.toISOString();
 const addMin = (t: string, m: number) => new Date(Date.parse(t) + m * 60_000).toISOString();
 const GUEST_KINDS = ["invite", "reminder", "clarify", "waitlist", "seat"];
 const MAX_SEND_ATTEMPTS = 6, MAX_PARSE_ATTEMPTS = 5;
+export const RESERVED = /@([a-z0-9-]+\.)*(example\.(com|org|net)|[a-z0-9-]+\.(test|example|invalid|localhost))$/i;
 
 /** One serialised pass over an event: replies first, then due jobs. Safe to call repeatedly. */
 export async function runEvent(d: Deps, eventId: string): Promise<"ok" | "busy"> {
@@ -239,6 +240,10 @@ export async function send(d: Deps, ev: Pick<Ev, "mode"> | null, job: Job, to: s
   const now = iso(d.now());
   const base = { to_email: to, subject, body: text, lag_ms: lag };
   if (ev?.mode === "sample") { await d.store.updateJob(job.id, { ...base, status: "simulated", sent_at: now }); return true; }
+  if (RESERVED.test(to)) { // RFC 2606 test domains can never receive mail: say so instead of reporting a failure
+    await d.store.updateJob(job.id, { ...base, status: "skipped", last_error: "Not sent: reserved example address" });
+    return false;
+  }
   try {
     const r = await d.mail({ to, subject, text, replyTo, idempotencyKey: job.business_key });
     await d.store.updateJob(job.id, { ...base, status: "accepted", provider_id: r.id, sent_at: now, last_error: null });
