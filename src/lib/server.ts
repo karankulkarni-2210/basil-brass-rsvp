@@ -97,7 +97,13 @@ export function liveDeps(): Deps {
     parse: parseReply,
     async mail(m) {
       await pace();
-      if (outbound() === "gmail") return sendGmail(m);
+      if (outbound() === "gmail") {
+        try { return await sendGmail(m); } catch (e) {
+          // Bad Gmail credentials must not stop every email: fall back to Resend and keep the reason visible in logs.
+          if (!/Invalid login|535/.test(String((e as Error).message))) throw e;
+          console.error("Gmail login refused; falling back to Resend");
+        }
+      }
       if (!process.env.RESEND_FROM_EMAIL) throw new MailError("RESEND_FROM_EMAIL is not set: email not sent", true);
       const { data, error } = await resend().emails.send(
         { from: process.env.RESEND_FROM_EMAIL, to: m.to, subject: m.subject, text: m.text, replyTo: m.replyTo },
