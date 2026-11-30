@@ -51,7 +51,7 @@ tbody tr:hover td { background: #132622; } tr.sel td { background: var(--raised)
 .rowbtn:hover { color: var(--sage); text-decoration: underline; text-underline-offset: 3px; }
 .rowbtn:focus-visible { outline: 2px solid var(--mist); outline-offset: 2px; }
 .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: var(--pill); white-space: nowrap; background: var(--raised); }
-.t-ATTENDING { color: var(--ok); } .t-WAITLISTED { color: var(--warn); } .t-DECLINED { color: var(--off); } .t-NO_REPLY { color: var(--danger); }
+.t-ATTENDING { color: var(--ok); } .t-WAITLISTED { color: var(--warn); } .t-DECLINED { color: var(--off); } .t-NO_REPLY { color: var(--danger); } .t-CLARIFYING { color: var(--warn); }
 pre { white-space: pre-wrap; font: 14px/1.6 ui-monospace, Menlo, monospace; background: var(--ground); color: var(--mist); padding: var(--s4); border-radius: 10px; }
 .drawer { background: var(--raised); }
 .drawer pre { background: var(--panel); }
