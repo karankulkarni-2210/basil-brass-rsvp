@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     if (raw.length && !tooBig) bytes = raw;
   }
   const sample = form.get("sample") === "1";
-  if (sample) bytes = new Uint8Array(await readFile(path.join(process.cwd(), "public", "BasilBrass_Input_Template.xlsx")));
+  if (sample && !bytes) bytes = new Uint8Array(await readFile(path.join(process.cwd(), "public", "BasilBrass_Input_Template.xlsx")));
   if (!bytes) return NextResponse.json({ ok: false, errors: [{ sheet: "(file)", problem: tooBig ? "File is larger than 5 MB." : "No file was attached.", fix: "Attach the guest list .xlsx (multipart field \"file\", or the raw file as the request body)." }] }, { status: 400 });
 
   const parsed = parseWorkbook(bytes);
