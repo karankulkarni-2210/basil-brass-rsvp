@@ -71,7 +71,8 @@ async function pace() {
 let _gmail: ReturnType<typeof nodemailer.createTransport> | null = null;
 const gmail = () => (_gmail ??= nodemailer.createTransport({
   host: "smtp.gmail.com", port: 465, secure: true,
-  auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
+  // Google shows app passwords as "abcd efgh ijkl mnop"; pasted quotes or spaces must not break the login.
+  auth: { user: process.env.GMAIL_USER?.trim(), pass: (process.env.GMAIL_APP_PASSWORD ?? "").replace(/[\s"'\u201c\u201d\u2018\u2019]/g, "") },
 }));
 export const outbound = () => (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD ? "gmail" : "resend");
 
