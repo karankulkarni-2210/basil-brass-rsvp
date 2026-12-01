@@ -133,7 +133,7 @@ export async function applyReply(d: Deps, ev: Ev, g: G, p: Parsed, at: string, a
     if (size === null) await clarify("party_size");
     else {
       Object.assign(patch, {
-        state: "accepted", reason: null, party_size: size, suppressed: g.reason === "opt_out", // a decliner who changes their mind hears from us again no_requirements: p.no_requirements,
+        state: "accepted", reason: null, party_size: size, suppressed: g.suppressed && g.reason !== "declined", // a decliner who changes their mind hears from us again; an opt-out stays muted no_requirements: p.no_requirements,
         diets: diets.length ? diets : p.no_requirements ? [] : g.diets,
         first_accept_at: g.first_accept_at ?? at,
       });

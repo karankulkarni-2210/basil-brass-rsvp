@@ -13,6 +13,7 @@ const FIX = {
   "Still unsure, sorry.": { intent: "tentative" as const, party_size: null, diets: [], no_requirements: false, evidence: "Still unsure" },
   "Yes, just me.": acc(1, "Yes, just me"),
   "Sorry, I can't make it.": { intent: "decline" as const, party_size: null, diets: [], no_requirements: false, evidence: "I can't make it" },
+  "Stop emailing me.": { intent: "opt_out" as const, party_size: null, diets: [], no_requirements: false, evidence: "Stop emailing me" },
   "We'll be there!": { intent: "accept" as const, party_size: null, diets: [], no_requirements: false, evidence: "We'll be there" },
 };
 
@@ -62,6 +63,20 @@ describe("EV-QA closing oracle", () => {
     m.receive("e2", "A", "Sorry, I can't make it.", f.at(1));
     for (const t of [1, 5, 10, 15, 20]) { f.set(t); await runEvent(f.deps, "e2"); }
     expect(f.sent.filter((s) => s.to === "a@guest.qa").map((s) => s.subject)).toEqual(["[EV-DC] You're invited: QA Dinner", "[EV-DC] Thanks for letting us know"]);
+  });
+
+  it("a decliner who changes their mind is confirmed; an opt-out stays muted across later replies", async () => {
+    const m = memoryStore(); const f = fakeDeps(m.store, FIX, T0);
+    m.addEvent(mkEvent("e3", "EV-CM", 5, 5, 20, T0), mkGuests("e3", [["A", false], ["B", false]]));
+    f.set(0); await runEvent(f.deps, "e3");
+    m.receive("e3", "A", "Sorry, I can't make it.", f.at(1)); m.receive("e3", "B", "Stop emailing me.", f.at(1));
+    f.set(1); await runEvent(f.deps, "e3");
+    m.receive("e3", "A", "Yes, just me.", f.at(2), "a2"); m.receive("e3", "B", "Yes, just me.", f.at(2), "b2");
+    f.set(2); await runEvent(f.deps, "e3");
+    m.receive("e3", "B", "I'm coming alone, gluten-free please.", f.at(3), "b3");
+    for (const t of [3, 5, 10, 15, 20]) { f.set(t); await runEvent(f.deps, "e3"); }
+    expect(f.sent.filter((s) => s.to === "a@guest.qa").map((s) => s.subject)).toEqual(["[EV-CM] You're invited: QA Dinner", "[EV-CM] Thanks for letting us know", "[EV-CM] You're confirmed: QA Dinner"]);
+    expect(f.sent.filter((s) => s.to === "b@guest.qa").map((s) => s.subject)).toEqual(["[EV-CM] You're invited: QA Dinner"]);
   });
 
   it("replaying the close job and the last webhook changes nothing", async () => {
