@@ -89,7 +89,7 @@ export function parseWorkbook(buf: ArrayBuffer | Uint8Array): ParseResult {
       if (win !== null && win > MAX_WINDOW_MINUTES)
         warnings.push(`rsvp_window_minutes is ${win}: replies close later than the ${MAX_WINDOW_MINUTES} minutes the owner expects. The event runs as uploaded.`);
       if (gap !== null && gap < MIN_GAP_MINUTES) warnings.push(`reminder_gap_minutes is ${gap}: follow-ups are spaced at least ${MIN_GAP_MINUTES} minutes apart, so reminders go out every ${MIN_GAP_MINUTES} minutes.`);
-      if (win !== null && gap !== null && Math.max(gap, MIN_GAP_MINUTES) >= win) warnings.push(`reminder_gap_minutes (${gap}) is not shorter than the window (${win}), so no reminders will be sent.`);
+      if (win !== null && gap !== null && Math.max(gap, MIN_GAP_MINUTES) >= win) warnings.push(`Follow-ups are spaced ${Math.max(gap, MIN_GAP_MINUTES)} minutes apart, which is not shorter than the window (${win} minutes), so no reminders will be sent.`);
       if (c.event_id) eventCode = c.event_id;
       if (c.host_email && EMAIL_RE.test(c.host_email)) hostEmail = c.host_email;
       if (e.rows.length === 1 && cap && gap && win && c.event_id && c.event_name && hostEmail)

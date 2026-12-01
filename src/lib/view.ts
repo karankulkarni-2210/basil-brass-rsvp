@@ -28,7 +28,7 @@ export async function eventView(ev: Ev) {
   const warnings = [
     ev.window_minutes > 120 ? `Replies close ${ev.window_minutes} minutes after the first email, later than the 120 minutes the owner expects.` : "",
     ev.gap_minutes < MIN_GAP_MINUTES ? `Follow-ups are spaced at least ${MIN_GAP_MINUTES} minutes apart, so reminders go out every ${MIN_GAP_MINUTES} minutes instead of every ${ev.gap_minutes}.` : "",
-    Math.max(ev.gap_minutes, MIN_GAP_MINUTES) >= ev.window_minutes ? "The reminder gap is not shorter than the window, so no reminders will be sent." : "",
+    Math.max(ev.gap_minutes, MIN_GAP_MINUTES) >= ev.window_minutes ? `Follow-ups are spaced ${Math.max(ev.gap_minutes, MIN_GAP_MINUTES)} minutes apart, which is not shorter than the ${ev.window_minutes}-minute window, so no reminders will be sent.` : "",
     jobs.some((j) => j.last_error === "Not sent: reserved example address") ? "Some addresses use a reserved example domain (such as example.com) and can never receive mail; those emails were not sent." : "",
   ].filter(Boolean);
   return {

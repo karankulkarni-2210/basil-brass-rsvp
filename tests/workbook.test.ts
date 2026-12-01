@@ -92,3 +92,8 @@ describe("follow-up spacing", () => {
     expect(r.ok && r.warnings).toEqual(["reminder_gap_minutes is 5: follow-ups are spaced at least 15 minutes apart, so reminders go out every 15 minutes."]);
   });
 });
+
+it("a gap raised to 15 that reaches the window explains itself", () => {
+  const r = parseWorkbook(book({ Event: ev({ reminder_gap_minutes: 5, rsvp_window_minutes: 10 }), Guests: [["guest_id", "name", "email", "vip"], ["G1", "Ann", "a@x.co", "No"]] }));
+  expect(r.ok && r.warnings[1]).toBe("Follow-ups are spaced 15 minutes apart, which is not shorter than the window (10 minutes), so no reminders will be sent.");
+});
