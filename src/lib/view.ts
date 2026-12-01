@@ -50,7 +50,8 @@ export async function eventView(ev: Ev) {
       const line = report.lines.find((l) => l.guest_code === x.guest_code)!;
       return {
         id: x.id, guest_id: x.guest_code, name: x.name, email: x.email, vip: x.vip,
-        status: ev.report ? line.label : x.state === "clarifying" ? "CLARIFYING" : labelFor(x, alloc.get(x.id)), // open events show the pending question seats: line.seats,
+        status: ev.report ? line.label : x.state === "clarifying" ? "CLARIFYING" : labelFor(x, alloc.get(x.id)), // open events show the pending question
+        seats: line.seats,
         internal_state: x.state, reason: x.reason, party_size: x.party_size, diets: x.diets, last_activity: lastActivity(x.id),
       };
     }),
