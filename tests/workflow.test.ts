@@ -12,6 +12,7 @@ const FIX = {
   "Maybe, let me check.": { intent: "tentative" as const, party_size: null, diets: [], no_requirements: false, evidence: "Maybe" },
   "Still unsure, sorry.": { intent: "tentative" as const, party_size: null, diets: [], no_requirements: false, evidence: "Still unsure" },
   "Yes, just me.": acc(1, "Yes, just me"),
+  "Sorry, I can't make it.": { intent: "decline" as const, party_size: null, diets: [], no_requirements: false, evidence: "I can't make it" },
   "We'll be there!": { intent: "accept" as const, party_size: null, diets: [], no_requirements: false, evidence: "We'll be there" },
 };
 
@@ -45,9 +46,22 @@ describe("EV-QA closing oracle", () => {
     expect(to("d@guest.qa").map((s) => s.subject)).toEqual([
       "[EV-QA] You're invited: QA Dinner", "[EV-QA] Reminder: will you join us at QA Dinner?", "[EV-QA] Reminder: will you join us at QA Dinner?"]);
     expect(to("e@guest.qa")).toHaveLength(1); // invite only, nothing after decline
-    expect(to("a@guest.qa").map((s) => s.subject)).toContain("[EV-QA] You're on the waitlist");
+    expect(to("a@guest.qa").map((s) => s.subject)).toEqual(["[EV-QA] You're invited: QA Dinner", "[EV-QA] You're confirmed: QA Dinner", "[EV-QA] You're on the waitlist"]);
+    expect(to("b@guest.qa").map((s) => s.subject)).toEqual(["[EV-QA] You're invited: QA Dinner", "[EV-QA] You're confirmed: QA Dinner"]);
+    expect(to("c@guest.qa").map((s) => s.subject)).toEqual(["[EV-QA] You're invited: QA Dinner", "[EV-QA] You're confirmed: QA Dinner"]);
+    expect(to("c@guest.qa")[1].text).toContain("party of 2 is confirmed");
+    expect(to("c@guest.qa")[1].text).toContain("peanut allergy (1)");
     expect(to("host@qa.co").map((s) => s.subject).sort()).toEqual(["[EV-QA] ESCALATION [D]", "[EV-QA] Final headcount"]);
     expect(f.sent.every((s) => s.subject.startsWith("[EV-QA] "))).toBe(true);
+  });
+
+  it("acknowledges a plain decline once, then sends nothing more", async () => {
+    const m = memoryStore(); const f = fakeDeps(m.store, FIX, T0);
+    m.addEvent(mkEvent("e2", "EV-DC", 3, 5, 20, T0), mkGuests("e2", [["A", false]]));
+    f.set(0); await runEvent(f.deps, "e2");
+    m.receive("e2", "A", "Sorry, I can't make it.", f.at(1));
+    for (const t of [1, 5, 10, 15, 20]) { f.set(t); await runEvent(f.deps, "e2"); }
+    expect(f.sent.filter((s) => s.to === "a@guest.qa").map((s) => s.subject)).toEqual(["[EV-DC] You're invited: QA Dinner", "[EV-DC] Thanks for letting us know"]);
   });
 
   it("replaying the close job and the last webhook changes nothing", async () => {

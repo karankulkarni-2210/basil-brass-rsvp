@@ -45,7 +45,7 @@ export type Deps = { store: Store; mail: Mailer; parse: ParseFn; fetchInbound: F
 
 const iso = (d: Date) => d.toISOString();
 const addMin = (t: string, m: number) => new Date(Date.parse(t) + m * 60_000).toISOString();
-const GUEST_KINDS = ["invite", "reminder", "clarify", "waitlist", "seat"];
+const GUEST_KINDS = ["invite", "reminder", "clarify", "waitlist", "seat", "confirm", "declined"];
 const MAX_SEND_ATTEMPTS = 6, MAX_PARSE_ATTEMPTS = 5;
 export const RESERVED = /@([a-z0-9-]+\.)*(example\.(com|org|net)|[a-z0-9-]+\.(test|example|invalid|localhost))$/i;
 
@@ -127,12 +127,13 @@ export async function applyReply(d: Deps, ev: Ev, g: G, p: Parsed, at: string, a
     Object.assign(patch, { state: "declined", reason: p.intent === "opt_out" ? "opt_out" : "declined", suppressed: true });
     rule = p.intent === "opt_out" ? "Asked not to be emailed: declined, all further guest emails suppressed" : "Declined: no further emails";
     await d.store.cancelJobs({ guestId: g.id, kinds: GUEST_KINDS });
+    if (p.intent === "decline") await d.store.insertJobs([{ event_id: ev.id, guest_id: g.id, kind: "declined", business_key: `declined:${g.id}:${at}`, due_at: iso(d.now()) }]);
   } else if (p.intent === "accept") {
     const size = p.party_size ?? (g.state === "clarifying" ? g.party_size : null);
     if (size === null) await clarify("party_size");
     else {
       Object.assign(patch, {
-        state: "accepted", reason: null, party_size: size, no_requirements: p.no_requirements,
+        state: "accepted", reason: null, party_size: size, suppressed: g.reason === "opt_out", // a decliner who changes their mind hears from us again no_requirements: p.no_requirements,
         diets: diets.length ? diets : p.no_requirements ? [] : g.diets,
         first_accept_at: g.first_accept_at ?? at,
       });
@@ -148,6 +149,10 @@ export async function applyReply(d: Deps, ev: Ev, g: G, p: Parsed, at: string, a
     detail: { received_at: at, excerpt: authored.slice(0, 500), facts: p, parser: PARSER_VERSION, before: before.find((x) => x.id === g.id)?.allocation ?? null },
   });
   await reallocate(d, ev, before.find((x) => x.id === g.id)!.guest_code);
+  // Every accepted reply gets an answer: seated guests a confirmation; waitlist and seat-opened notices are queued by reallocate.
+  const now = (await d.store.guests(ev.id)).find((x) => x.id === g.id)!;
+  if (now.state === "accepted" && now.allocation === "seated" && now.notified !== "waitlisted" && !now.suppressed)
+    await d.store.insertJobs([{ event_id: ev.id, guest_id: g.id, kind: "confirm", business_key: `confirm:${g.id}:${at}`, due_at: iso(d.now()) }]);
 }
 
 /** Recomputes provisional seating and queues waitlist / seat-opened notices on transitions. */
@@ -210,7 +215,7 @@ async function dispatch(d: Deps, ev: Ev, job: Job) {
 
   const g = (await d.store.guests(ev.id)).find((x) => x.id === job.guest_id);
   if (!g) return skip("guest missing");
-  if (g.suppressed) return skip("guest declined or opted out");
+  if (g.suppressed && !(job.kind === "declined" && g.reason === "declined")) return skip("guest declined or opted out");
   if (ev.status === "closed") return skip("event closed");
   const replyTo = `${g.reply_alias}@${d.inboundDomain}`;
   let mail: { subject: string; text: string };
@@ -229,10 +234,16 @@ async function dispatch(d: Deps, ev: Ev, job: Job) {
     case "seat":
       if (g.allocation !== "seated" || g.notified !== "waitlisted") return skip("no change to report");
       mail = T.seat(ev, g); break;
+    case "confirm":
+      if (g.state !== "accepted" || g.allocation !== "seated") return skip("no longer seated");
+      mail = T.confirm(ev, g); break;
+    case "declined":
+      if (g.state !== "declined") return skip("no longer declined");
+      mail = T.declined(ev, g); break;
     default: return skip(`unknown kind ${job.kind}`);
   }
   const ok = await send(d, ev, job, g.email, mail.subject, mail.text, replyTo, lag);
-  if (ok && (job.kind === "waitlist" || job.kind === "seat")) await d.store.updateGuest(g.id, { notified: job.kind === "waitlist" ? "waitlisted" : "seated" });
+  if (ok && ["waitlist", "seat", "confirm"].includes(job.kind)) await d.store.updateGuest(g.id, { notified: job.kind === "waitlist" ? "waitlisted" : "seated" });
 }
 
 /** Never relabels a failure as a send. Sample events record simulated mail only. */

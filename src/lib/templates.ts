@@ -1,7 +1,7 @@
 import type { Report } from "./allocate";
 
 type E = { event_code: string; event_name: string; closes_at: string | null };
-type Gst = { name: string; guest_code: string; email: string; party_size: number | null };
+type Gst = { name: string; guest_code: string; email: string; party_size: number | null; diets?: { label: string; count: number }[] };
 
 export const ist = (t: string | null) =>
   t ? new Date(t).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) + " IST" : "-";
@@ -56,6 +56,26 @@ export const seat = (e: E, g: Gst) => ({
   text: `Dear ${first(g)},
 
 Seats have opened up, and your party of ${g.party_size} is now included. Final numbers are fixed when replies close at ${ist(e.closes_at)}.${sign}`,
+});
+
+export const confirm = (e: E, g: Gst) => ({
+  subject: `${tag(e)} You're confirmed: ${e.event_name}`,
+  text: `Dear ${first(g)},
+
+Thank you for your reply. Your party of ${g.party_size} is confirmed for ${e.event_name}.
+
+Dietary requirements we noted: ${g.diets?.length ? g.diets.map((d) => `${d.label} (${d.count})`).join(", ") : "none"}.
+
+If anything changes, just reply to this email before replies close at ${ist(e.closes_at)}.${sign}`,
+});
+
+export const declined = (e: E, g: Gst) => ({
+  subject: `${tag(e)} Thanks for letting us know`,
+  text: `Dear ${first(g)},
+
+Thank you for your reply. We've noted that you won't be attending ${e.event_name}, and we won't send you any more reminders.
+
+If your plans change, just reply to this email before ${ist(e.closes_at)}.${sign}`,
 });
 
 export const final = (e: E, r: Report) => ({ subject: `${tag(e)} Final headcount`, text: r.text });
