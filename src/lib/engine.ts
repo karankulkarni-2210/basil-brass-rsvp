@@ -1,6 +1,7 @@
 import { allocate, buildReport, normalizeDiet, type Report, type SeatGuest } from "./allocate";
 import { authoredText, isAutoReply, PARSER_VERSION, type ParseFn, type Parsed } from "./reply";
 import * as T from "./templates";
+import { MIN_GAP_MINUTES } from "./workbook";
 
 export type Ev = {
   id: string; mode: "live" | "sample"; event_code: string; event_name: string; capacity: number; host_email: string;
@@ -192,9 +193,10 @@ async function start(d: Deps, ev: Ev): Promise<Ev> {
   const closes = addMin(first, ev.window_minutes);
   await d.store.updateEvent(ev.id, { first_sent_at: first, closes_at: closes });
   const jobs: NewJob[] = [{ event_id: ev.id, guest_id: null, kind: "close", business_key: `close:${ev.id}`, due_at: closes }];
+  const gap = Math.max(ev.gap_minutes, MIN_GAP_MINUTES);
   for (const g of await d.store.guests(ev.id))
     for (const k of [1, 2]) {
-      const due = addMin(first, ev.gap_minutes * k);
+      const due = addMin(first, gap * k);
       if (due < closes) jobs.push({ event_id: ev.id, guest_id: g.id, kind: "reminder", business_key: `reminder:${g.id}:${k}`, due_at: due });
     }
   await d.store.insertJobs(jobs);

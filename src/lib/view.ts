@@ -1,6 +1,7 @@
 import "server-only";
 import { allocate, buildReport, labelFor } from "./allocate";
 import type { Ev, G, Job } from "./engine";
+import { MIN_GAP_MINUTES } from "./workbook";
 import { db, sha256 } from "./server";
 
 export async function eventByToken(token: string): Promise<Ev | null> {
@@ -26,7 +27,8 @@ export async function eventView(ev: Ev) {
   const lagged = jobs.filter((x) => x.lag_ms !== null).map((x) => x.lag_ms!);
   const warnings = [
     ev.window_minutes > 120 ? `Replies close ${ev.window_minutes} minutes after the first email, later than the 120 minutes the owner expects.` : "",
-    ev.gap_minutes >= ev.window_minutes ? "The reminder gap is not shorter than the window, so no reminders will be sent." : "",
+    ev.gap_minutes < MIN_GAP_MINUTES ? `Follow-ups are spaced at least ${MIN_GAP_MINUTES} minutes apart, so reminders go out every ${MIN_GAP_MINUTES} minutes instead of every ${ev.gap_minutes}.` : "",
+    Math.max(ev.gap_minutes, MIN_GAP_MINUTES) >= ev.window_minutes ? "The reminder gap is not shorter than the window, so no reminders will be sent." : "",
     jobs.some((j) => j.last_error === "Not sent: reserved example address") ? "Some addresses use a reserved example domain (such as example.com) and can never receive mail; those emails were not sent." : "",
   ].filter(Boolean);
   return {

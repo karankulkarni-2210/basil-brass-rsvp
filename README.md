@@ -51,7 +51,7 @@ Lines follow roster order. Labels: ATTENDING, DECLINED, WAITLISTED, NO_REPLY. On
 | # | Decision | Where |
 |---|---|---|
 | D1 | `rsvp_window_minutes` > 120 runs as uploaded, with a warning in the API response and on the event page (the brief states an owner *expectation*, not an invalid file). A gap ≥ window warns that no reminders will be sent. | `MAX_WINDOW_MINUTES`, `src/lib/workbook.ts` |
-| D2 | Close = first invitation time + window. Reminders at gap and 2×gap, only if strictly before close. A gap ≥ window means no reminders. | `start()`, `src/lib/engine.ts` |
+| D2 | Close = first invitation time + window. Reminders at gap and 2×gap, only if strictly before close. The gap is never less than 15 minutes (`MIN_GAP_MINUTES`): a smaller sheet value is raised to 15 and the host is warned. A gap ≥ window means no reminders. | `start()`, `src/lib/engine.ts` |
 | D3 | DECLINED/0 covers explicit declines, opt-outs, unresolved ambiguity and unreadable replies (internal reasons: `declined`, `opt_out`, `unclear`, `parse_failed`). NO_REPLY is true silence only. | `labelFor()`, `src/lib/allocate.ts` |
 | D4 | Party size includes the guest. "We" without a number triggers one clarification about size. | `src/lib/reply.ts` prompt + `applyReply()` |
 | D5 | Seating: VIP first, then first definitive acceptance time, then roster position. A party that doesn't fit is waitlisted whole, and the next fitting party is considered. Recomputed on every reply; provisional until close. | `allocate()` |

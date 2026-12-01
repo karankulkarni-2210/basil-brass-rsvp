@@ -45,7 +45,7 @@ describe("EV-QA closing oracle", () => {
     const { f } = await evqa();
     const to = (addr: string) => f.sent.filter((s) => s.to === addr);
     expect(to("d@guest.qa").map((s) => s.subject)).toEqual([
-      "[EV-QA] You're invited: QA Dinner", "[EV-QA] Reminder: will you join us at QA Dinner?", "[EV-QA] Reminder: will you join us at QA Dinner?"]);
+      "[EV-QA] You're invited: QA Dinner", "[EV-QA] Reminder: will you join us at QA Dinner?"]); // gap 5 -> 15; 30 is past the 20-minute close
     expect(to("e@guest.qa")).toHaveLength(1); // invite only, nothing after decline
     expect(to("a@guest.qa").map((s) => s.subject)).toEqual(["[EV-QA] You're invited: QA Dinner", "[EV-QA] You're confirmed: QA Dinner", "[EV-QA] You're on the waitlist"]);
     expect(to("b@guest.qa").map((s) => s.subject)).toEqual(["[EV-QA] You're invited: QA Dinner", "[EV-QA] You're confirmed: QA Dinner"]);
@@ -122,7 +122,9 @@ describe("clarification and silence", () => {
     expect(line.label).toBe("NO_REPLY");
   });
   it("silence never becomes acceptance; at most two reminders", async () => {
-    const { f, line } = await run([], 5, 30);
+    const { f, line } = await run([], 5, 60);
+    const due = f.sent.filter((s) => s.subject.includes("Reminder")).map((s) => s.at);
+    expect(due).toEqual([f.at(15), f.at(30)]); // a 5-minute gap in the sheet is raised to 15
     expect(f.sent.filter((s) => s.subject.includes("Reminder"))).toHaveLength(2);
     expect(line).toEqual({ guest_code: "X", label: "NO_REPLY", seats: 0 });
   });

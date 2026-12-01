@@ -16,6 +16,8 @@ export type ParseResult =
 
 // Policy (README "Decisions"): the owner expects closure within two hours; longer windows run, with a warning.
 export const MAX_WINDOW_MINUTES = 120;
+/** Follow-ups never come sooner than this after the invite (or the previous follow-up), whatever the sheet says. */
+export const MIN_GAP_MINUTES = 15;
 // "Guest ID", "guest-id", "GUEST_ID" and "guest_id" are the same column.
 const ALIAS: Record<string, string> = { e_mail: "email", email_address: "email", guest_name: "name", full_name: "name", is_vip: "vip", id: "guest_id" };
 const key = (h: string) => { const k = h.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""); return ALIAS[k] ?? k; };
@@ -86,7 +88,8 @@ export function parseWorkbook(buf: ArrayBuffer | Uint8Array): ParseResult {
       need("rsvp_window_minutes", win !== null, `rsvp_window_minutes "${c.rsvp_window_minutes}" is not a whole number above 0.`, "Enter minutes from the first email to close, e.g. 45.");
       if (win !== null && win > MAX_WINDOW_MINUTES)
         warnings.push(`rsvp_window_minutes is ${win}: replies close later than the ${MAX_WINDOW_MINUTES} minutes the owner expects. The event runs as uploaded.`);
-      if (win !== null && gap !== null && gap >= win) warnings.push(`reminder_gap_minutes (${gap}) is not shorter than the window (${win}), so no reminders will be sent.`);
+      if (gap !== null && gap < MIN_GAP_MINUTES) warnings.push(`reminder_gap_minutes is ${gap}: follow-ups are spaced at least ${MIN_GAP_MINUTES} minutes apart, so reminders go out every ${MIN_GAP_MINUTES} minutes.`);
+      if (win !== null && gap !== null && Math.max(gap, MIN_GAP_MINUTES) >= win) warnings.push(`reminder_gap_minutes (${gap}) is not shorter than the window (${win}), so no reminders will be sent.`);
       if (c.event_id) eventCode = c.event_id;
       if (c.host_email && EMAIL_RE.test(c.host_email)) hostEmail = c.host_email;
       if (e.rows.length === 1 && cap && gap && win && c.event_id && c.event_name && hostEmail)

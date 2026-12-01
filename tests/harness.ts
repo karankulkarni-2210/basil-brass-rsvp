@@ -46,7 +46,7 @@ export function memoryStore() {
 
 export function fakeDeps(store: Store, fixtures: Record<string, Omit<Parsed, "source">>, start: string) {
   let t = Date.parse(start);
-  const sent: { to: string; subject: string; text: string; replyTo?: string; key: string }[] = [];
+  const sent: { to: string; subject: string; text: string; replyTo?: string; key: string; at: string }[] = [];
   let failMail = false;
   const deps: Deps = {
     store,
@@ -55,7 +55,7 @@ export function fakeDeps(store: Store, fixtures: Record<string, Omit<Parsed, "so
     mail: async (m) => {
       if (failMail) throw new MailError("provider down", true);
       if (sent.some((s) => s.key === m.idempotencyKey)) return { id: "dup" }; // provider idempotency
-      sent.push({ ...m, key: m.idempotencyKey });
+      sent.push({ ...m, key: m.idempotencyKey, at: new Date(t).toISOString() });
       return { id: `p${sent.length}` };
     },
     fetchInbound: async () => { throw new Error("not used: tests store authored text"); },

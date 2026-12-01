@@ -85,3 +85,10 @@ describe("workbook leniency for unseen files", () => {
     expect(r.ok === false && r.issues[0].column).toBe("vip");
   });
 });
+
+describe("follow-up spacing", () => {
+  it("warns when the sheet's reminder gap is under the 15-minute floor", () => {
+    const r = parseWorkbook(book({ Event: ev({ reminder_gap_minutes: 5, rsvp_window_minutes: 45 }), Guests: [["guest_id", "name", "email", "vip"], ["G1", "Ann", "a@x.co", "No"]] }));
+    expect(r.ok && r.warnings).toEqual(["reminder_gap_minutes is 5: follow-ups are spaced at least 15 minutes apart, so reminders go out every 15 minutes."]);
+  });
+});
